@@ -4,7 +4,7 @@
 
 locals {
  # Function URL is modeled as a conditional singleton (0-or-1 map), mirroring
- # the aws_internet_gateway pattern in tf-mod-aws-vpc — keeps the "optional
+ # the aws_internet_gateway pattern in terraform-aws-vpc — keeps the "optional
  # single resource" idiom consistent and avoids count.
  function_url = var.create_function_url ? { this = true }: {}
 

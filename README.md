@@ -13,7 +13,7 @@
 ## 🧩 Overview
 
 - ⚡ Provisions an **`aws_lambda_function`** keystone plus everything meaningless without it: event source mappings, invoke permissions, layer versions, a function URL, and aliases — one composite call, one invokable function.
-- 📦 **Container-image deployment by default** (`package_type = "Image"`) — pins an immutable ECR digest and inherits `tf-mod-aws-ecr` scanning/lifecycle controls; **Zip** (local file or S3) is a fully-supported first-class alternative.
+- 📦 **Container-image deployment by default** (`package_type = "Image"`) — pins an immutable ECR digest and inherits `terraform-aws-ecr` scanning/lifecycle controls; **Zip** (local file or S3) is a fully-supported first-class alternative.
 - 🔑 **Execution role is a required input** (`role`) — never created here. The variable description makes the mandatory **`iam:PassRole`** grant impossible to miss (the #1 apply-time failure for Lambda).
 - 🔐 **Environment variables encrypted at rest** — with a customer-managed `kms_key_arn` when supplied, otherwise the AWS-managed service key. The CMK is wired **only when variables exist**, avoiding the silent-drop drift the Lambda API is known for.
 - 🌐 **VPC placement** via `vpc_config`, with the `replace_security_groups_on_destroy` escape hatch for the Hyperplane-ENI destroy-ordering gotcha.
@@ -40,20 +40,20 @@ Whether it's a star, a professional connection, or a coffee, every gesture helps
 
 ## 🗺️ Where this fits in the family
 
-`tf-mod-aws-lambda` is a **consumer** module: it wires an execution role, an image or package, encryption, networking, and event sources from upstream foundations, and it emits an `arn` / `invoke_arn` that downstream invokers (EventBridge, S3, API Gateway) target.
+`terraform-aws-lambda` is a **consumer** module: it wires an execution role, an image or package, encryption, networking, and event sources from upstream foundations, and it emits an `arn` / `invoke_arn` that downstream invokers (EventBridge, S3, API Gateway) target.
 
 ```mermaid
 flowchart LR
- iam["tf-mod-aws-iam-role<br/>execution role"]
- ecr["tf-mod-aws-ecr<br/>image_uri"]
- kms["tf-mod-aws-kms<br/>env-var CMK"]
- vpc["tf-mod-aws-vpc<br/>subnet_ids"]
- sg["tf-mod-aws-security-group"]
- s3["tf-mod-aws-s3-bucket<br/>zip package"]
- sqs["tf-mod-aws-sqs<br/>event source / DLQ"]
- sns["tf-mod-aws-sns<br/>DLQ target"]
- cwlg["tf-mod-aws-cloudwatch-log-group"]
- lambda["tf-mod-aws-lambda"]
+ iam["terraform-aws-iam-role<br/>execution role"]
+ ecr["terraform-aws-ecr<br/>image_uri"]
+ kms["terraform-aws-kms<br/>env-var CMK"]
+ vpc["terraform-aws-vpc<br/>subnet_ids"]
+ sg["terraform-aws-security-group"]
+ s3["terraform-aws-s3-bucket<br/>zip package"]
+ sqs["terraform-aws-sqs<br/>event source / DLQ"]
+ sns["terraform-aws-sns<br/>DLQ target"]
+ cwlg["terraform-aws-cloudwatch-log-group"]
+ lambda["terraform-aws-lambda"]
  inv["EventBridge / S3 / API Gateway<br/>(invokers)"]
 
  iam -->|"role arn + iam:PassRole"| lambda
@@ -76,7 +76,7 @@ flowchart LR
 
 ```mermaid
 flowchart TB
- subgraph LMOD["tf-mod-aws-lambda"]
+ subgraph LMOD["terraform-aws-lambda"]
  fn["aws_lambda_function.this<br/>(keystone)"]
  esm["aws_lambda_event_source_mapping.this<br/>for_each event_source_mappings"]
  perm["aws_lambda_permission.this<br/>for_each permissions"]
@@ -135,14 +135,14 @@ Least-privilege actions the **Terraform execution identity** needs to create, re
 | **`iam:PassRole`** (scoped to the exact `role` ARN, condition `iam:PassedToService = lambda.amazonaws.com`) | **Passing the execution role to Lambda on every create/update** | **Mandatory.** Missing this fails the first apply with `AccessDenied` on `iam:PassRole` — not on any `lambda:*` action. Never wildcard the resource. |
 | `kms:DescribeKey`, `kms:CreateGrant` | CMK-encrypted env vars / package | Only when `kms_key_arn` / `source_kms_key_arn` is a customer-managed key. The CMK's **key policy** must independently allow the **execution role** to `kms:Decrypt`. |
 
-> ℹ️ `ec2:CreateNetworkInterface` / `DescribeNetworkInterfaces` / `DeleteNetworkInterface` (VPC functions) and `ecr:BatchGetImage` / `GetDownloadUrlForLayer` (image functions) are exercised by the **Lambda service via the execution role at invoke time**, not by the Terraform identity — grant them on the role (`tf-mod-aws-iam-role`), not here.
+> ℹ️ `ec2:CreateNetworkInterface` / `DescribeNetworkInterfaces` / `DeleteNetworkInterface` (VPC functions) and `ecr:BatchGetImage` / `GetDownloadUrlForLayer` (image functions) are exercised by the **Lambda service via the execution role at invoke time**, not by the Terraform identity — grant them on the role (`terraform-aws-iam-role`), not here.
 
 ---
 
 ## 📋 AWS Prerequisites
 
 - **Service-linked roles:** None created by this module. Standard function creation needs no SLR; VPC functions use AWS-managed Hyperplane ENIs (no caller action).
-- **Execution role trust policy (prerequisite, not created here):** the role passed as `role` must trust `lambda.amazonaws.com` to `sts:AssumeRole` — owned by `tf-mod-aws-iam-role`.
+- **Execution role trust policy (prerequisite, not created here):** the role passed as `role` must trust `lambda.amazonaws.com` to `sts:AssumeRole` — owned by `terraform-aws-iam-role`.
 - **Container images (`package_type = "Image"`, the default):** the ECR repository must already hold a pushed image at `image_uri`, and its repository policy must grant the Lambda service pull access — otherwise create/update fails at the manifest-validation step.
 - **Reserved concurrency draws from the account pool** (default 1,000 concurrent executions per Region, adjustable via Service Quotas). A reservation reduces the shared unreserved pool for every other function — coordinate before setting a large value.
 - **Function URLs are a public network surface** even with `AWS_IAM` auth (IAM gates *who*, not network reach). There is no way to restrict a function URL to a VPC — use API Gateway + VPC Link for network isolation.
@@ -155,7 +155,7 @@ Least-privilege actions the **Terraform execution identity** needs to create, re
 ## 📁 Module Structure
 
 ```
-tf-mod-aws-lambda/
+terraform-aws-lambda/
 ├── providers.tf # terraform{} + required_providers (aws >= 6.0, < 7.0); no provider block
 ├── variables.tf # function_name, role, package_type set, config, child maps, tags, timeouts
 ├── main.tf # locals + aws_lambda_function.this + 5 child resources
@@ -170,20 +170,20 @@ tf-mod-aws-lambda/
 
 ```hcl
 module "lambda" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-lambda?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-lambda?ref=v1.0.0"
 
   function_name = "casey-loan-events"
-  role          = module.lambda_exec_role.arn # tf-mod-aws-iam-role (trusts lambda.amazonaws.com)
+  role          = module.lambda_exec_role.arn # terraform-aws-iam-role (trusts lambda.amazonaws.com)
 
   # Container-image deployment (the module default)
   package_type = "Image"
-  image_uri    = "${module.ecr.repository_url}@sha256:abc123..." # tf-mod-aws-ecr
+  image_uri    = "${module.ecr.repository_url}@sha256:abc123..." # terraform-aws-ecr
 
   memory_size = 512
   timeout     = 30
 
   environment_variables = { LOG_LEVEL = "INFO" }
-  kms_key_arn           = module.kms.arn # tf-mod-aws-kms — CMK for env vars
+  kms_key_arn           = module.kms.arn # terraform-aws-kms — CMK for env vars
 
   tags = { Environment = "prod", App = "lending" }
 }
@@ -199,16 +199,16 @@ module "lambda" {
 
 | Input | Type | Source module |
 |---|---|---|
-| `role` | `string` (ARN, **required**) | `tf-mod-aws-iam-role` (execution role) |
-| `image_uri` | `string` (Image deploys) | `tf-mod-aws-ecr` |
-| `s3_bucket` / `s3_key` / `s3_object_version` | `string` (Zip deploys) | `tf-mod-aws-s3-bucket` |
-| `kms_key_arn` / `source_kms_key_arn` | `string` (ARN) | `tf-mod-aws-kms` |
-| `vpc_config.subnet_ids` | `list(string)` | `tf-mod-aws-vpc` |
-| `vpc_config.security_group_ids` | `list(string)` | `tf-mod-aws-security-group` |
-| `dead_letter_target_arn` | `string` (ARN) | `tf-mod-aws-sqs` / `tf-mod-aws-sns` |
-| `event_source_mappings[*].event_source_arn` | `string` (ARN) | `tf-mod-aws-sqs`, `tf-mod-aws-kinesis-stream`, `tf-mod-aws-dynamodb`, `tf-mod-aws-msk`, `tf-mod-aws-mq` |
-| `file_system_config.arn` | `string` (ARN) | `tf-mod-aws-efs` (access point) |
-| `logging_config.log_group` | `string` | `tf-mod-aws-cloudwatch-log-group` |
+| `role` | `string` (ARN, **required**) | `terraform-aws-iam-role` (execution role) |
+| `image_uri` | `string` (Image deploys) | `terraform-aws-ecr` |
+| `s3_bucket` / `s3_key` / `s3_object_version` | `string` (Zip deploys) | `terraform-aws-s3-bucket` |
+| `kms_key_arn` / `source_kms_key_arn` | `string` (ARN) | `terraform-aws-kms` |
+| `vpc_config.subnet_ids` | `list(string)` | `terraform-aws-vpc` |
+| `vpc_config.security_group_ids` | `list(string)` | `terraform-aws-security-group` |
+| `dead_letter_target_arn` | `string` (ARN) | `terraform-aws-sqs` / `terraform-aws-sns` |
+| `event_source_mappings[*].event_source_arn` | `string` (ARN) | `terraform-aws-sqs`, `terraform-aws-kinesis-stream`, `terraform-aws-dynamodb`, `terraform-aws-msk`, `terraform-aws-mq` |
+| `file_system_config.arn` | `string` (ARN) | `terraform-aws-efs` (access point) |
+| `logging_config.log_group` | `string` | `terraform-aws-cloudwatch-log-group` |
 | `code_signing_config_arn` | `string` (ARN) | code-signing config (out of scope) |
 
 ### Emits
@@ -216,7 +216,7 @@ module "lambda" {
 | Output | Description | Consumed by |
 |---|---|---|
 | `id` | Function id (= function name) | reference lookups |
-| `arn` | Unqualified function ARN | `tf-mod-aws-iam-policy` (resource ARNs), EventBridge / S3 / SNS trigger targets |
+| `arn` | Unqualified function ARN | `terraform-aws-iam-policy` (resource ARNs), EventBridge / S3 / SNS trigger targets |
 | `function_name` | Function name | `aws_lambda_permission`, event source mappings, CLI/SDK |
 | `invoke_arn` / `qualified_invoke_arn` | API Gateway integration URIs | API Gateway integrations |
 | `qualified_arn` / `version` | Version pinning | alias targets, blue/green tooling |
@@ -235,7 +235,7 @@ module "lambda" {
 
 ```hcl
 module "lambda" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-lambda?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-lambda?ref=v1.0.0"
 
   function_name = "image-fn"
   role          = module.exec_role.arn
@@ -249,7 +249,7 @@ module "lambda" {
 
 ```hcl
 module "lambda" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-lambda?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-lambda?ref=v1.0.0"
 
   function_name = "zip-fn"
   role          = module.exec_role.arn
@@ -268,7 +268,7 @@ module "lambda" {
 
 ```hcl
 module "lambda" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-lambda?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-lambda?ref=v1.0.0"
 
   function_name = "s3-zip-fn"
   role          = module.exec_role.arn
@@ -276,7 +276,7 @@ module "lambda" {
   package_type = "Zip"
   runtime      = "nodejs20.x"
   handler      = "app.handler"
-  s3_bucket    = module.artifacts.id # tf-mod-aws-s3-bucket
+  s3_bucket    = module.artifacts.id # terraform-aws-s3-bucket
   s3_key       = "lambda/fn-1.4.2.zip"
 }
 ```
@@ -287,7 +287,7 @@ module "lambda" {
 
 ```hcl
 module "lambda" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-lambda?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-lambda?ref=v1.0.0"
 
   function_name = "kms-fn"
   role          = module.exec_role.arn
@@ -309,7 +309,7 @@ module "lambda" {
 
 ```hcl
 module "lambda" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-lambda?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-lambda?ref=v1.0.0"
 
   function_name = "vpc-fn"
   role          = module.exec_role.arn
@@ -332,17 +332,17 @@ module "lambda" {
 
 ```hcl
 module "lambda" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-lambda?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-lambda?ref=v1.0.0"
 
   function_name = "sqs-consumer"
   role          = module.exec_role.arn
   image_uri     = "${module.ecr.repository_url}@sha256:abc123..."
 
-  dead_letter_target_arn = module.dlq.arn # tf-mod-aws-sqs / -sns
+  dead_letter_target_arn = module.dlq.arn # terraform-aws-sqs / -sns
 
   event_source_mappings = {
     orders = {
-      event_source_arn                   = module.orders_queue.arn # tf-mod-aws-sqs
+      event_source_arn                   = module.orders_queue.arn # terraform-aws-sqs
       batch_size                         = 10
       maximum_batching_window_in_seconds = 5
       function_response_types            = ["ReportBatchItemFailures"]
@@ -358,7 +358,7 @@ module "lambda" {
 
 ```hcl
 module "lambda" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-lambda?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-lambda?ref=v1.0.0"
 
   function_name = "kinesis-processor"
   role          = module.exec_role.arn
@@ -366,7 +366,7 @@ module "lambda" {
 
   event_source_mappings = {
     events = {
-      event_source_arn               = module.stream.arn # tf-mod-aws-kinesis-stream
+      event_source_arn               = module.stream.arn # terraform-aws-kinesis-stream
       starting_position              = "LATEST"
       parallelization_factor         = 2
       maximum_retry_attempts         = 3
@@ -384,7 +384,7 @@ module "lambda" {
 
 ```hcl
 module "lambda" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-lambda?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-lambda?ref=v1.0.0"
 
   function_name = "url-fn"
   role          = module.exec_role.arn
@@ -416,7 +416,7 @@ module "lambda" {
 
 ```hcl
 module "lambda" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-lambda?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-lambda?ref=v1.0.0"
 
   function_name = "public-webhook"
   role          = module.exec_role.arn
@@ -435,7 +435,7 @@ module "lambda" {
 
 ```hcl
 module "lambda" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-lambda?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-lambda?ref=v1.0.0"
 
   function_name = "s3-notify"
   role          = module.exec_role.arn
@@ -444,7 +444,7 @@ module "lambda" {
   permissions = {
     from_bucket = {
       principal      = "s3.amazonaws.com"
-      source_arn     = module.uploads.arn # tf-mod-aws-s3-bucket
+      source_arn     = module.uploads.arn # terraform-aws-s3-bucket
       source_account = "123456789012"
     }
   }
@@ -457,7 +457,7 @@ module "lambda" {
 
 ```hcl
 module "lambda" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-lambda?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-lambda?ref=v1.0.0"
 
   function_name = "aliased-fn"
   role          = module.exec_role.arn
@@ -483,7 +483,7 @@ module "lambda" {
 ```hcl
 # One module call publishes a shared layer (alongside its own function)...
 module "base_fn" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-lambda?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-lambda?ref=v1.0.0"
 
   function_name = "base-fn"
   role          = module.exec_role.arn
@@ -504,7 +504,7 @@ module "base_fn" {
 
 #...and other function modules attach it by ARN.
 module "worker_fn" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-lambda?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-lambda?ref=v1.0.0"
 
   function_name = "worker-fn"
   role          = module.exec_role.arn
@@ -521,7 +521,7 @@ module "worker_fn" {
 
 ```hcl
 module "lambda" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-lambda?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-lambda?ref=v1.0.0"
 
   function_name = "observable-fn"
   role          = module.exec_role.arn
@@ -535,7 +535,7 @@ module "lambda" {
     log_format            = "JSON"
     application_log_level = "INFO"
     system_log_level      = "WARN"
-    log_group             = module.fn_log_group.name # tf-mod-aws-cloudwatch-log-group
+    log_group             = module.fn_log_group.name # terraform-aws-cloudwatch-log-group
   }
 
   tags = { Team = "payments" }
@@ -555,7 +555,7 @@ provider "aws" {
 }
 
 module "lambda" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-lambda?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-lambda?ref=v1.0.0"
 
   function_name = "tagged-fn"
   role          = module.exec_role.arn
@@ -579,34 +579,34 @@ module "lambda" {
 
 ```hcl
 module "kms" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-kms?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-kms?ref=v1.0.0"
   name   = "casey-lambda"
 }
 
 module "exec_role" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-iam-role?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-iam-role?ref=v1.0.0"
   name   = "casey-loan-events-exec"
   # assume_role_policy: trusts lambda.amazonaws.com;
   # attach AWSLambdaBasicExecutionRole + SQS read + kms:Decrypt on module.kms.arn
 }
 
 module "ecr" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-ecr?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-ecr?ref=v1.0.0"
   name   = "casey-loan-events"
 }
 
 module "orders_queue" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-sqs?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-sqs?ref=v1.0.0"
   name   = "casey-orders"
 }
 
 module "dlq" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-sqs?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-sqs?ref=v1.0.0"
   name   = "casey-orders-dlq"
 }
 
 module "lambda" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-lambda?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-lambda?ref=v1.0.0"
 
   function_name = "casey-loan-events"
   role          = module.exec_role.arn
@@ -619,8 +619,8 @@ module "lambda" {
   kms_key_arn           = module.kms.arn
 
   vpc_config = {
-    subnet_ids         = values(module.vpc.private_subnet_ids) # tf-mod-aws-vpc
-    security_group_ids = [module.lambda_sg.id]                 # tf-mod-aws-security-group
+    subnet_ids         = values(module.vpc.private_subnet_ids) # terraform-aws-vpc
+    security_group_ids = [module.lambda_sg.id]                 # terraform-aws-security-group
   }
 
   dead_letter_target_arn = module.dlq.arn
@@ -772,7 +772,7 @@ tags_all = { "Environment" = "prod", "App" = "lending-portal" }
 - AWS — *Configuring a Lambda function to access resources in a VPC* (Hyperplane ENIs, destroy timing)
 - AWS — *Lambda function URLs* (auth models, public-exposure notes)
 - AWS — *Using AWS Lambda with Amazon SQS / Kinesis / DynamoDB / MSK* (event source mappings, execution-role permissions)
-- — `tf-mod-aws-iam-role`, `tf-mod-aws-ecr`, `tf-mod-aws-kms`, `tf-mod-aws-vpc`, `tf-mod-aws-security-group`, `tf-mod-aws-sqs`, `tf-mod-aws-sns`, `tf-mod-aws-cloudwatch-log-group` (sibling modules)
+- — `terraform-aws-iam-role`, `terraform-aws-ecr`, `terraform-aws-kms`, `terraform-aws-vpc`, `terraform-aws-security-group`, `terraform-aws-sqs`, `terraform-aws-sns`, `terraform-aws-cloudwatch-log-group` (sibling modules)
 
 ---
 

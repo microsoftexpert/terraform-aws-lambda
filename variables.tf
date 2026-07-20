@@ -23,7 +23,7 @@ EOT
 variable "role" {
  description = <<EOT
 ARN of the IAM execution role Lambda assumes at invoke time. REQUIRED. This
-module does NOT create the role — wire it from tf-mod-aws-iam-role (arn output);
+module does NOT create the role — wire it from terraform-aws-iam-role (arn output);
 its trust policy must allow lambda.amazonaws.com to sts:AssumeRole.
 
 IMPORTANT — iam:PassRole: the Terraform identity applying this module must hold
@@ -56,7 +56,7 @@ EOT
 variable "package_type" {
  description = <<EOT
 Deployment package type. "Image" (module default — a container image pinned to an
-immutable ECR digest, integrating with tf-mod-aws-ecr scanning/lifecycle
+immutable ECR digest, integrating with terraform-aws-ecr scanning/lifecycle
 controls) or "Zip" (a zip archive from a local file or S3). FORCE-NEW —
 switching package type replaces the function.
 EOT
@@ -85,7 +85,7 @@ variable "image_uri" {
  description = <<EOT
 ECR container-image URI (<repo_url>:<tag> or <repo_url>@<digest>) for
 package_type=Image. Prefer an immutable @<digest> reference for reproducible,
-auditable deployments. Wire the repository from tf-mod-aws-ecr; the ECR repo
+auditable deployments. Wire the repository from terraform-aws-ecr; the ECR repo
 policy must grant the Lambda service pull access. Null for Zip functions.
 EOT
  type = string
@@ -121,7 +121,7 @@ variable "filename" {
 }
 
 variable "s3_bucket" {
- description = "S3 bucket holding the.zip deployment package (package_type=Zip). Wire from tf-mod-aws-s3-bucket. Requires s3_key. Conflicts with filename and image_uri."
+ description = "S3 bucket holding the.zip deployment package (package_type=Zip). Wire from terraform-aws-s3-bucket. Requires s3_key. Conflicts with filename and image_uri."
  type = string
  default = null
 }
@@ -184,7 +184,7 @@ variable "source_code_hash" {
 }
 
 variable "source_kms_key_arn" {
- description = "ARN of a customer-managed KMS key used to encrypt the function's.zip deployment package (Zip only). Wire from tf-mod-aws-kms (arn). Null (default) uses an AWS-managed key. Ignored for Image functions."
+ description = "ARN of a customer-managed KMS key used to encrypt the function's.zip deployment package (Zip only). Wire from terraform-aws-kms (arn). Null (default) uses an AWS-managed key. Ignored for Image functions."
  type = string
  default = null
 }
@@ -275,8 +275,8 @@ variable "environment_variables" {
 Map of environment variables passed to the function at runtime. Defaults to {}
 (none). Lambda always encrypts environment variables at rest — with kms_key_arn
 when supplied, otherwise with an AWS-managed service key. Never place secrets
-here in plaintext for PII/privacy-regulation workloads; reference tf-mod-aws-secrets-manager /
-tf-mod-aws-ssm parameters and resolve at runtime instead.
+here in plaintext for PII/privacy-regulation workloads; reference terraform-aws-secrets-manager /
+terraform-aws-ssm parameters and resolve at runtime instead.
 EOT
  type = map(string)
  default = {}
@@ -285,7 +285,7 @@ EOT
 variable "kms_key_arn" {
  description = <<EOT
 ARN of a customer-managed KMS key used to encrypt environment variables at rest.
-Wire from tf-mod-aws-kms (arn). Null (default) uses the AWS-managed Lambda service
+Wire from terraform-aws-kms (arn). Null (default) uses the AWS-managed Lambda service
 key (still encrypted, just not customer-controlled/auditable). Only applied when
 environment_variables is non-empty (see the module note above). The CMK's key
 policy must independently allow the Lambda EXECUTION ROLE to kms:Decrypt — the
@@ -305,8 +305,8 @@ Optional VPC placement. Null (default) runs the function outside any VPC (no
 ENIs — often the more secure and faster-cold-start choice for event processing
 that needs no private-resource access). Supply an object to attach the function
 to private subnets for access to RDS/ElastiCache/internal endpoints. Wire
-subnet_ids from tf-mod-aws-vpc and security_group_ids from
-tf-mod-aws-security-group.
+subnet_ids from terraform-aws-vpc and security_group_ids from
+terraform-aws-security-group.
 
  - subnet_ids: (Required) private subnet IDs.
  - security_group_ids: (Required) security group IDs.
@@ -350,7 +350,7 @@ variable "dead_letter_target_arn" {
  description = <<EOT
 ARN of an SQS queue or SNS topic to receive asynchronous-invocation failure
 events. Presence of this ARN is the switch — there is no separate enable flag.
-Wire from tf-mod-aws-sqs / tf-mod-aws-sns. Null (default) runs without
+Wire from terraform-aws-sqs / terraform-aws-sns. Null (default) runs without
 a DLQ (failures visible only via CloudWatch metrics). The execution role must be
 granted sqs:SendMessage / sns:Publish on the target (out of scope here).
 EOT
@@ -379,7 +379,7 @@ variable "logging_config" {
 Advanced CloudWatch logging configuration. Null (default) uses Lambda's implicit
 plain-text logging to /aws/lambda/<function_name>. Supply an object to emit
 structured JSON logs, set log levels, or send logs to a caller-managed log group
-(wire log_group from tf-mod-aws-cloudwatch-log-group for retention + CMK
+(wire log_group from terraform-aws-cloudwatch-log-group for retention + CMK
 encryption).
 
  - log_format: (Optional) "Text" (default) or "JSON".
@@ -405,7 +405,7 @@ variable "file_system_config" {
  description = <<EOT
 Optional Amazon EFS mount. Null (default) attaches no file system. Supply to
 mount an EFS access point at a local path (requires vpc_config in the same
-subnets as the EFS mount targets). Wire arn from tf-mod-aws-efs (access-point
+subnets as the EFS mount targets). Wire arn from terraform-aws-efs (access-point
 ARN).
 
  - arn: (Required) EFS access-point ARN.
@@ -517,7 +517,7 @@ Poll-based event source mappings keyed by a stable caller name. Each entry is on
 aws_lambda_event_source_mapping wiring an SQS queue, Kinesis/DynamoDB stream, MSK
 topic, self-managed Kafka, Amazon MQ, or DocumentDB change stream to this
 function. Wire event_source_arn from the owning sibling module
-(tf-mod-aws-sqs/-kinesis-stream/-dynamodb/-msk/-mq). The EXECUTION ROLE (not the
+(terraform-aws-sqs/-kinesis-stream/-dynamodb/-msk/-mq). The EXECUTION ROLE (not the
 Terraform identity) must hold the poll/read permissions for the source.
 
 Per-mapping fields (all optional except where the source requires them):

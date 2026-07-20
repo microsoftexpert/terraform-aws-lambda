@@ -1,4 +1,4 @@
-# tf-mod-aws-lambda — SCOPE
+# terraform-aws-lambda — SCOPE
 
 Composite **serverless compute** module for AWS Lambda. It owns the function
 itself plus its directly-attached sub-resources — event source mappings,
@@ -32,37 +32,37 @@ The module manages **all** of the following (allow-list):
 Referenced by `arn`/`id`, never created here:
 
 - **Execution role** — `aws_iam_role` is **not** created here. The caller
-  supplies `role` (an execution-role ARN) from `tf-mod-aws-iam-role`. The
+  supplies `role` (an execution-role ARN) from `terraform-aws-iam-role`. The
   Terraform identity applying this module needs `iam:PassRole` scoped to that
   role ARN — see **Required IAM permissions** below.
 - **Container image** — `aws_ecr_repository` / pushed image are owned by
-  `tf-mod-aws-ecr` (Phase 1). This module only consumes the resulting
+  `terraform-aws-ecr` (Phase 1). This module only consumes the resulting
   `image_uri` (`<repo_url>:<tag>` or `@<digest>`) when `package_type = "Image"`.
 - **Deployment package storage** — an S3 bucket holding a `.zip` artifact is
-  owned by `tf-mod-aws-s3-bucket`; this module consumes `s3_bucket` / `s3_key` /
+  owned by `terraform-aws-s3-bucket`; this module consumes `s3_bucket` / `s3_key` /
   `s3_object_version` by reference, or accepts a local `filename` path for
   small zip deployments.
 - **VPC networking** — `aws_vpc` / `aws_subnet` / `aws_security_group` are
-  owned by `tf-mod-aws-vpc` and `tf-mod-aws-security-group`; this module
+  owned by `terraform-aws-vpc` and `terraform-aws-security-group`; this module
   consumes `subnet_ids` and `security_group_ids` by reference for
   `vpc_config`.
-- **KMS CMK** — `aws_kms_key` is owned by `tf-mod-aws-kms`; this module
+- **KMS CMK** — `aws_kms_key` is owned by `terraform-aws-kms`; this module
   consumes `kms_key_arn` by reference to encrypt environment variables (and
   optionally the `.zip` deployment package via `source_kms_key_arn`).
-- **Event sources** — `aws_sqs_queue` (from `tf-mod-aws-sqs`, Phase 2),
-  `aws_kinesis_stream` (from `tf-mod-aws-kinesis-stream`, Phase 2),
-  `aws_dynamodb_table` streams (from `tf-mod-aws-dynamodb`), `aws_msk_cluster`
-  (from `tf-mod-aws-msk`, Phase 2), and `aws_mq_broker` (from `tf-mod-aws-mq`,
+- **Event sources** — `aws_sqs_queue` (from `terraform-aws-sqs`, Phase 2),
+  `aws_kinesis_stream` (from `terraform-aws-kinesis-stream`, Phase 2),
+  `aws_dynamodb_table` streams (from `terraform-aws-dynamodb`), `aws_msk_cluster`
+  (from `terraform-aws-msk`, Phase 2), and `aws_mq_broker` (from `terraform-aws-mq`,
   Phase 2) are all owned by sibling modules; this module consumes their
   `stream_arn` / `arn` by reference as `event_source_arn`.
 - **DLQ target** — `aws_sqs_queue` or `aws_sns_topic` for `dead_letter_config`
-  is owned by `tf-mod-aws-sqs` / `tf-mod-aws-sns` (Phase 2); consumed by
+  is owned by `terraform-aws-sqs` / `terraform-aws-sns` (Phase 2); consumed by
   `arn` as `dead_letter_target_arn`.
-- **EFS access point** — `aws_efs_access_point` (from `tf-mod-aws-efs`) is
+- **EFS access point** — `aws_efs_access_point` (from `terraform-aws-efs`) is
   consumed by `arn` for `file_system_config`, out of scope here.
 - **CloudWatch Log Group** — the function's implicit `/aws/lambda/<name>` log
   group is managed by AWS automatically on first invoke; a caller-managed log
-  group with retention/encryption (from `tf-mod-aws-cloudwatch-log-group`) can
+  group with retention/encryption (from `terraform-aws-cloudwatch-log-group`) can
   be wired via `logging_config.log_group` but is not created by this module.
 - **Code-signing configuration** — `aws_signer_signing_profile` /
   `aws_lambda_code_signing_config` are out of scope; only `code_signing_config_arn`
@@ -72,18 +72,18 @@ Referenced by `arn`/`id`, never created here:
 
 | Input | Type | Source module |
 |---|---|---|
-| `role` | ARN (string, **required**) | `tf-mod-aws-iam-role` (execution role) |
-| `image_uri` | string (conditionally required) | `tf-mod-aws-ecr` (container-image deployments) |
-| `subnet_ids` | list(string) | `tf-mod-aws-vpc` |
-| `security_group_ids` | list(string) | `tf-mod-aws-security-group` |
-| `kms_key_arn` | ARN | `tf-mod-aws-kms` (environment variable + zip-package encryption) |
-| `source_kms_key_arn` | ARN | `tf-mod-aws-kms` (optional, zip package only) |
-| `dead_letter_target_arn` | ARN | `tf-mod-aws-sqs` / `tf-mod-aws-sns` (Phase 2) |
-| `event_source_mappings[*].event_source_arn` | ARN | `tf-mod-aws-sqs`, `tf-mod-aws-kinesis-stream` (Phase 2), `tf-mod-aws-dynamodb`, `tf-mod-aws-msk`, `tf-mod-aws-mq` (Phase 2) |
-| `file_system_config.arn` | ARN | `tf-mod-aws-efs` (EFS access point) |
-| `logging_config.log_group` | Log group name | `tf-mod-aws-cloudwatch-log-group` |
+| `role` | ARN (string, **required**) | `terraform-aws-iam-role` (execution role) |
+| `image_uri` | string (conditionally required) | `terraform-aws-ecr` (container-image deployments) |
+| `subnet_ids` | list(string) | `terraform-aws-vpc` |
+| `security_group_ids` | list(string) | `terraform-aws-security-group` |
+| `kms_key_arn` | ARN | `terraform-aws-kms` (environment variable + zip-package encryption) |
+| `source_kms_key_arn` | ARN | `terraform-aws-kms` (optional, zip package only) |
+| `dead_letter_target_arn` | ARN | `terraform-aws-sqs` / `terraform-aws-sns` (Phase 2) |
+| `event_source_mappings[*].event_source_arn` | ARN | `terraform-aws-sqs`, `terraform-aws-kinesis-stream` (Phase 2), `terraform-aws-dynamodb`, `terraform-aws-msk`, `terraform-aws-mq` (Phase 2) |
+| `file_system_config.arn` | ARN | `terraform-aws-efs` (EFS access point) |
+| `logging_config.log_group` | Log group name | `terraform-aws-cloudwatch-log-group` |
 | `code_signing_config_arn` | ARN | code-signing module/console config (out of scope) |
-| `s3_bucket` / `s3_key` / `s3_object_version` | string | `tf-mod-aws-s3-bucket` (zip deployments) |
+| `s3_bucket` / `s3_key` / `s3_object_version` | string | `terraform-aws-s3-bucket` (zip deployments) |
 
 ## Required IAM permissions
 
@@ -114,7 +114,7 @@ Least-privilege actions the Terraform identity needs:
 - **Execution role trust policy is a prerequisite, not created here.** The
   role supplied via `role` must have a trust policy allowing
   `lambda.amazonaws.com` to `sts:AssumeRole`; that trust relationship is owned
-  by `tf-mod-aws-iam-role`, not validated by this module.
+  by `terraform-aws-iam-role`, not validated by this module.
 - **Container images (`package_type = "Image"`, this module's default)** — the
   ECR repository must already contain a pushed image tagged/digested at
   `image_uri`; Lambda validates the image manifest and entrypoint at function
@@ -136,8 +136,8 @@ Least-privilege actions the Terraform identity needs:
 - **Event source mappings against SQS/Kinesis/DynamoDB Streams require the
   execution role** (not the Terraform identity) to hold
   `sqs:ReceiveMessage`/`sqs:DeleteMessage`/`sqs:GetQueueAttributes` or the
-  stream-read equivalents — granted via `tf-mod-aws-iam-role` /
-  `tf-mod-aws-iam-policy`, out of scope here.
+  stream-read equivalents — granted via `terraform-aws-iam-role` /
+  `terraform-aws-iam-policy`, out of scope here.
 - **us-east-1:** no global-resource constraint applies to Lambda itself.
   (Lambda@Edge — a distinct invocation model consumed by CloudFront — does
   require `us-east-1` publishing, but Lambda@Edge is explicitly out of scope
@@ -148,9 +148,9 @@ Least-privilege actions the Terraform identity needs:
 | Output | Description | Consumed by |
 |---|---|---|
 | `id` | Function name (Lambda's `id` is `function_name`) | Reference lookups, `aws_lambda_permission.function_name` in sibling stacks |
-| `arn` | Unqualified function ARN (`arn:aws:lambda:<region>:<account>:function:<name>`) — cross-resource reference type | `tf-mod-aws-iam-policy` (resource ARNs), EventBridge/S3/SNS trigger configuration in sibling modules |
+| `arn` | Unqualified function ARN (`arn:aws:lambda:<region>:<account>:function:<name>`) — cross-resource reference type | `terraform-aws-iam-policy` (resource ARNs), EventBridge/S3/SNS trigger configuration in sibling modules |
 | `function_name` | Function name | `aws_lambda_permission`, `aws_lambda_event_source_mapping`, CLI/SDK invokes |
-| `invoke_arn` | API Gateway integration URI ARN | `tf-mod-aws-apigateway` (future), REST/HTTP API integrations |
+| `invoke_arn` | API Gateway integration URI ARN | `terraform-aws-apigateway` (future), REST/HTTP API integrations |
 | `qualified_arn` | Version-qualified ARN (when `publish = true`) | Alias targets, strict version pinning in downstream integrations |
 | `version` | Latest published version number | `aws_lambda_alias.function_version`, blue/green tooling |
 | `invoke_mode` / `function_url` | Function URL endpoint (when enabled) | API consumers, DNS/CNAME wiring |
@@ -233,7 +233,7 @@ Least-privilege actions the Terraform identity needs:
 | Environment variable encryption | Customer-managed `kms_key_arn` used when supplied; falls back to the AWS-managed Lambda service key when `kms_key_arn` is null (never plaintext-only — Lambda always encrypts environment variables at rest) | Supply `kms_key_arn = null` to accept the AWS-managed key (still encrypted, just not customer-controlled) |
 | Function URL | **Not created** unless `create_function_url = true` | `create_function_url = true` |
 | Function URL auth | `authorization_type = "AWS_IAM"` when a function URL is created — `"NONE"` (public, unauthenticated) is **not reachable as a default** and requires an explicit, documented override | Set `function_url_authorization_type = "NONE"` (secure-by-default opt-out — requires a documented exception per FCA/GLBA posture) |
-| VPC placement | Supported via `vpc_config` (`subnet_ids` + `security_group_ids`); **not enforced** because many Lambda use cases (event processing with no private resource access) are more secure with no ENIs at all | Omit `vpc_config` for a non-VPC function; supply it to place the function in `tf-mod-aws-vpc` private subnets |
+| VPC placement | Supported via `vpc_config` (`subnet_ids` + `security_group_ids`); **not enforced** because many Lambda use cases (event processing with no private resource access) are more secure with no ENIs at all | Omit `vpc_config` for a non-VPC function; supply it to place the function in `terraform-aws-vpc` private subnets |
 | Dead-letter queue | Wired automatically (`dead_letter_config`) whenever `dead_letter_target_arn` is supplied — **no separate enable flag**, presence of the ARN is the switch | Leave `dead_letter_target_arn = null` to run without a DLQ (async invocation failures are then only visible via `aws_lambda_function_event_invoke_config`, out of scope here, or CloudWatch metrics) |
 | Reserved concurrency | `reserved_concurrent_executions = null` (provider default `-1`, unreserved) — **not** hardened to a low number by default, since an overly low reservation can itself be a self-inflicted denial-of-service | Set `reserved_concurrent_executions` explicitly to cap blast radius on a specific function, or `0` to hard-disable |
 | Tracing | Not forced to `Active` by default (X-Ray costs money per trace and is a workload-level decision) — exposed via `tracing_config` | Set `tracing_config = { mode = "Active" }` for production observability |
@@ -246,7 +246,7 @@ Least-privilege actions the Terraform identity needs:
 - **`package_type = "Image"` is the module default**, per the Casey's Phase 7
   design note. Container images pin an immutable digest, integrate with the
   same ECR vulnerability-scanning and lifecycle-policy controls already
-  required for `tf-mod-aws-ecr`, and avoid the "mystery zip on a build agent"
+  required for `terraform-aws-ecr`, and avoid the "mystery zip on a build agent"
   provenance gap that Zip deployments are prone to in a regulated environment.
   Zip-based deployment (`package_type = "Zip"`) remains a fully supported,
   first-class alternative for small/simple functions where a container build
@@ -254,7 +254,7 @@ Least-privilege actions the Terraform identity needs:
   default.
 - **The execution role is a required input, never created here.** Baking IAM
   role creation into every service module would fragment least-privilege
-  policy ownership across dozens of modules; `tf-mod-aws-iam-role` is the
+  policy ownership across dozens of modules; `terraform-aws-iam-role` is the
   single place execution-role trust policies and permission policies are
   authored and reviewed. This module's job is to consume that role's `arn`
   and correctly `iam:PassRole` it — the single most common Lambda-via-Terraform
@@ -266,7 +266,7 @@ Least-privilege actions the Terraform identity needs:
   the index-based identity of the others.
 - **Function URL is modeled as a conditional singleton** (`for_each` over a
   0-or-1 map) rather than a plain boolean-gated resource block, keeping the
-  "optional single resource" pattern consistent with how `tf-mod-aws-vpc`
+  "optional single resource" pattern consistent with how `terraform-aws-vpc`
   models its single conditional Internet Gateway.
 - **DLQ target is consumed by ARN only** (SQS or SNS) — this module does not
   create the dead-letter queue/topic itself, keeping ownership of retention,
@@ -278,4 +278,4 @@ Least-privilege actions the Terraform identity needs:
   IAM trust principal (`edgelambda.amazonaws.com` in addition to
   `lambda.amazonaws.com`). Treating it as a mode of this module would leak
   CloudFront's `us-east-1` global-resource constraint into every Lambda call
-  site; it is deferred to `tf-mod-aws-cloudfront`'s design if/when needed.
+  site; it is deferred to `terraform-aws-cloudfront`'s design if/when needed.
